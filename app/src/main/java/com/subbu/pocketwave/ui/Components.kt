@@ -24,6 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -186,47 +188,81 @@ fun FreqBadge(st: StationEntity) {
     )
 }
 
-/** The six quick preset buttons under the dial. Tap to play, hold to store the current station. */
+/**
+ * The 10 quick slots of the current band, in a row that scrolls sideways.
+ * Tap to play (or to save, when empty). Hold for save / clear.
+ */
 @Composable
 fun PresetStrip(
-    presets: List<PresetWithStation>,
+    slots: List<PresetWithStation>,
+    band: Band,
     playingUuid: String,
     onTap: (PresetWithStation) -> Unit,
-    onHold: (Int) -> Unit,
+    onSave: (Int) -> Unit,
+    onClear: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalRadio.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (i in 0 until 6) {
-            val p = presets.getOrNull(i)
-            val on = p != null && p.station?.uuid == playingUuid
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.panel)
-                    .border(1.dp, if (on) colors.amber else colors.line, RoundedCornerShape(10.dp))
-                    .combinedClickable(
-                        onClick = { if (p != null) onTap(p) else onHold(i) },
-                        onLongClick = { onHold(i) },
-                        onClickLabel = if (p != null) "Play" else "Save current station",
-                        onLongClickLabel = "Save current station here",
+    val byPos = slots.associateBy { it.preset.position }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var menuFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+
+    // Bring the playing slot into view, and start at P1 when the band changes.
+    val playingPos = slots.firstOrNull { it.station?.uuid == playingUuid }?.preset?.position
+    androidx.compose.runtime.LaunchedEffect(band, playingPos) {
+        listState.animateScrollToItem(((playingPos ?: 0) - 1).coerceAtLeast(0))
+    }
+
+    androidx.compose.foundation.lazy.LazyRow(
+        state = listState,
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(com.subbu.pocketwave.data.SLOT_COUNT) { i ->
+            val p = byPos[i]
+            val st = p?.station
+            val on = st != null && st.uuid == playingUuid
+            Box {
+                Column(
+                    Modifier
+                        .width(70.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.panel)
+                        .border(1.dp, if (on) colors.amber else colors.line, RoundedCornerShape(10.dp))
+                        .combinedClickable(
+                            onClick = { if (p != null) onTap(p) else onSave(i) },
+                            onLongClick = { menuFor = i },
+                            onClickLabel = if (p != null) "Play ${st?.name ?: ""}" else "Save current station to P${i + 1}",
+                            onLongClickLabel = "Slot options",
+                        )
+                        .padding(vertical = 7.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        when {
+                            st == null -> "+"
+                            st.band == Band.WEB -> "W${i + 1}"
+                            st.band == Band.SW -> String.format(Locale.US, "%.2f", st.khz / 1000.0)
+                            else -> com.subbu.pocketwave.data.FreqFormat.number(st.band, st.khz)
+                        },
+                        fontFamily = MonoFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (on) colors.amber else colors.fg, maxLines = 1,
                     )
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val st = p?.station
-                Text(
-                    when {
-                        st == null -> "+"
-                        st.band == Band.WEB -> "W"
-                        st.band == Band.SW -> String.format(Locale.US, "%.2f", st.khz / 1000.0)
-                        else -> com.subbu.pocketwave.data.FreqFormat.number(st.band, st.khz)
-                    },
-                    fontFamily = MonoFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    color = colors.fg, maxLines = 1,
-                )
-                Text("P${i + 1}", fontFamily = MonoFamily, fontSize = 10.sp, color = colors.muted)
+                    Text(
+                        p?.title?.takeIf { st != null } ?: "P${i + 1}",
+                        fontSize = 9.sp, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (st != null) Text("P${i + 1}", fontFamily = MonoFamily, fontSize = 9.sp, color = colors.muted)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Save current station to ${band.label} P${i + 1}") },
+                        onClick = { onSave(i); menuFor = null },
+                    )
+                    if (p != null) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Clear P${i + 1}") }, onClick = { onClear(i); menuFor = null })
+                    }
+                }
             }
         }
     }

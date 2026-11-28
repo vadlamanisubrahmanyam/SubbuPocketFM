@@ -114,7 +114,7 @@ fun ScanSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             scan.error?.let { Text(it, color = colors.danger, fontSize = 13.sp, textAlign = TextAlign.Center) }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(PresetMode.REPLACE to "Replace presets", PresetMode.APPEND to "Append", PresetMode.REVIEW to "Review first").forEach { (m, label) ->
+                listOf(PresetMode.REPLACE to "Replace P1–P10", PresetMode.APPEND to "Fill empty", PresetMode.REVIEW to "Review first").forEach { (m, label) ->
                     FilterChip(
                         selected = settings.presetMode == m,
                         enabled = scan.running,
@@ -141,7 +141,7 @@ fun ScanSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 settings.presetMode == PresetMode.REVIEW && scan.found.isNotEmpty() -> Button(
                     onClick = { vm.storeReviewed(chosen.toList()); onDismiss() }, modifier = Modifier.fillMaxWidth(),
-                ) { Text("Add ${chosen.size} to ${settings.activeFolder}") }
+                ) { Text("Store ${chosen.size} in ${scan.band.label} slots") }
                 else -> Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
             Spacer(Modifier.height(8.dp))

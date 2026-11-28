@@ -2,6 +2,11 @@ package com.subbu.pocketwave.data
 
 import kotlinx.coroutines.flow.Flow
 
+const val SLOT_COUNT = 10
+
+/** Slots live in the presets table under a hidden folder name per band. */
+fun slotFolder(band: Band) = "\u0001slots:${band.name}"
+
 class RadioRepository(
     private val api: RadioBrowserApi,
     val db: AppDatabase,
@@ -94,6 +99,44 @@ class RadioRepository(
         api.byName(q, countryCode).map { toEntity(it, origin) }
 
     suspend fun countClick(uuid: String) = api.countClick(uuid)
+
+    // ---- band slots: the 10 quick presets under the dial, kept separately for each band ----
+
+    fun slots(band: Band) = presets.inFolder(slotFolder(band))
+    suspend fun slotsNow(band: Band) = presets.inFolderNow(slotFolder(band))
+
+    /** Puts a station in slot [index] (0..9) of a band. A station sits in one slot per band only. */
+    suspend fun setSlot(band: Band, index: Int, uuid: String) {
+        val f = slotFolder(band)
+        presets.removeFrom(f, uuid)
+        presets.clearSlot(f, index)
+        presets.insert(PresetEntity(stationUuid = uuid, folder = f, position = index))
+    }
+
+    suspend fun clearSlot(band: Band, index: Int) = presets.clearSlot(slotFolder(band), index)
+
+    /** Scan "Replace": the band's slots become these stations, in order. */
+    suspend fun replaceSlots(band: Band, uuids: List<String>) {
+        val f = slotFolder(band)
+        presets.clearFolder(f)
+        presets.insertAll(uuids.distinct().take(SLOT_COUNT).mapIndexed { i, id -> PresetEntity(stationUuid = id, folder = f, position = i) })
+    }
+
+    /** Scan "Append" and "Review": fills empty slots only. Returns how many were stored. */
+    suspend fun fillEmptySlots(band: Band, uuids: List<String>): Int {
+        val f = slotFolder(band)
+        val current = presets.inFolderNow(f)
+        val used = current.map { it.preset.position }.toMutableSet()
+        val have = current.map { it.preset.stationUuid }.toSet()
+        var stored = 0
+        for (id in uuids.distinct().filter { it !in have }) {
+            val free = (0 until SLOT_COUNT).firstOrNull { it !in used } ?: break
+            presets.insert(PresetEntity(stationUuid = id, folder = f, position = free))
+            used += free
+            stored++
+        }
+        return stored
+    }
 
     // ---- presets ----
 

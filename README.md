@@ -20,7 +20,9 @@ over-the-air reception is planned as a later phase.
   presets, append, or review first.
 - **Search:** one box for `90.4`, `1017 khz`, `sw 9.41` or a station name. Number keypad and voice search.
   Exact frequency matches first, then nearby, then names. Filters for band and "my country".
-- **Presets:** 6 quick slots under the dial (tap to play, hold to save), unlimited presets in folders
+- **Presets:** 10 quick slots per band (P1–P10) in a row under the dial that scrolls sideways.
+  Switching band shows that band's own slots. Tap to play, hold to save or clear. Scans fill them.
+  Unlimited presets in folders
   (Presets, Home, Car, your own). Rename, reorder, move, set a station's band and frequency.
   Recent stations. Export and import presets as a JSON file.
 - **Playback:** background play with lock-screen and notification controls, Bluetooth and headset
@@ -31,7 +33,10 @@ over-the-air reception is planned as a later phase.
   equalizer and bass boost, home-screen widget with play/pause and 4 presets, Android Auto,
   Chromecast, data saver.
 - **Layouts:** phone layout with bottom tabs; tablets, foldables and landscape get the tuner on the
-  left and stations/search/settings on the right. Dark, AMOLED black or Material You theme.
+  left and stations/search/settings on the right.
+- **Look:** dark scheme by default. More → Look has a background palette (Midnight, AMOLED black,
+  Graphite, Slate, Navy, Deep teal, Forest, Plum, Wine, Walnut, plus light Mist and Ivory) and a custom
+  hex colour; panels and text adjust automatically. Optional Material You accents.
 
 ## Repo layout
 
@@ -85,7 +90,7 @@ Android SDK installed:
 
 1. Allow notifications (for the lock-screen player).
 2. Tap **Scan FM near me** and allow location (approximate is enough). It finds the stations around
-   you, checks they play, stores them as presets and starts the nearest one.
+   you, checks they play, stores the best 10 in FM P1–P10 and starts the nearest one.
 3. Scan MW, SW and Web from the tuner the same way.
 4. For the alarm and scheduled recordings, Android may ask you to allow **Alarms & reminders**.
 

@@ -70,7 +70,7 @@ fun TunerScreen(
     val dial by vm.dial.collectAsStateWithLifecycle()
     val tuned by vm.tuned.collectAsStateWithLifecycle()
     val np by vm.nowPlaying.collectAsStateWithLifecycle()
-    val presets by vm.presets.collectAsStateWithLifecycle()
+    val slots by vm.slots.collectAsStateWithLifecycle()
     val sleepMs by vm.sleepRemainingMs.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
     val ready by vm.ready.collectAsStateWithLifecycle()
@@ -222,13 +222,15 @@ fun TunerScreen(
         }
 
         PresetStrip(
-            presets = presets,
+            slots = slots,
+            band = band,
             playingUuid = np.stationUuid,
-            onTap = vm::playPreset,
-            onHold = vm::saveToSlot,
+            onTap = vm::playSlot,
+            onSave = vm::saveToSlot,
+            onClear = { vm.clearSlot(it) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${settings.activeFolder} · hold a slot to save", fontSize = 11.sp, color = colors.muted)
+            Text("${band.label} presets ${slots.size}/10 · swipe for more, hold to save", fontSize = 11.sp, color = colors.muted)
             TextButton(onClick = { onScan(band) }, colors = ButtonDefaults.textButtonColors(contentColor = colors.teal)) {
                 Icon(Icons.Filled.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))

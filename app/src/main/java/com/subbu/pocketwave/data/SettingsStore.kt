@@ -48,6 +48,8 @@ data class Settings(
     val region: RegionChoice = RegionChoice.AUTO,
     val dataSaver: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.DARK,
+    /** App background as ARGB; panels, lines and text colours are derived from it. */
+    val bgColor: Int = DEFAULT_BG,
     val firstRunDone: Boolean = false,
     val lastBand: Band = Band.FM,
     val lastKhz: Map<Band, Int> = Band.entries.associateWith { BandPlans.defaultKhz(it) },
@@ -61,6 +63,7 @@ data class Settings(
 ) {
     companion object {
         const val DEFAULT_FOLDER = "Presets"
+        val DEFAULT_BG: Int = 0xFF0E1317.toInt()
     }
 }
 
@@ -76,6 +79,7 @@ class SettingsStore(private val context: Context) {
         val region = stringPreferencesKey("region")
         val dataSaver = booleanPreferencesKey("dataSaver")
         val theme = stringPreferencesKey("theme")
+        val bgColor = intPreferencesKey("bgColor")
         val firstRun = booleanPreferencesKey("firstRunDone")
         val lastBand = stringPreferencesKey("lastBand")
         val lastKhz = stringPreferencesKey("lastKhz")
@@ -123,6 +127,7 @@ class SettingsStore(private val context: Context) {
             region = p.enum(K.region, d.region),
             dataSaver = p[K.dataSaver] ?: d.dataSaver,
             theme = p.enum(K.theme, d.theme),
+            bgColor = p[K.bgColor] ?: d.bgColor,
             firstRunDone = p[K.firstRun] ?: d.firstRunDone,
             lastBand = p.enum(K.lastBand, d.lastBand),
             lastKhz = khz,
@@ -164,6 +169,7 @@ class SettingsStore(private val context: Context) {
             p[K.region] = s.region.name
             p[K.dataSaver] = s.dataSaver
             p[K.theme] = s.theme.name
+            p[K.bgColor] = s.bgColor
             p[K.firstRun] = s.firstRunDone
             p[K.lastBand] = s.lastBand.name
             p[K.lastKhz] = s.lastKhz.entries.joinToString(";") { "${it.key.name}=${it.value}" }

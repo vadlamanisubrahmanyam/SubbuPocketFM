@@ -4,7 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import com.subbu.pocketwave.ui.theme.BackgroundPalette
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,9 +117,18 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
 
         item { SectionLabel("Look") }
         item {
-            Choice("Theme", listOf("Dark", "AMOLED black", "Material You"), s.theme.ordinal) { i ->
-                vm.updateSettings { it.copy(theme = ThemeChoice.entries[i]) }
-            }
+            BackgroundPicker(
+                selected = if (s.theme == ThemeChoice.AMOLED) 0xFF000000.toInt() else s.bgColor,
+                onPick = { argb ->
+                    vm.updateSettings { it.copy(bgColor = argb, theme = if (it.theme == ThemeChoice.AMOLED) ThemeChoice.DARK else it.theme) }
+                },
+            )
+        }
+        item {
+            Toggle(
+                "Material You accents", "Tint buttons with your wallpaper colours (Android 12+). The dial keeps its amber needle.",
+                s.theme == ThemeChoice.DYNAMIC,
+            ) { on -> vm.updateSettings { it.copy(theme = if (on) ThemeChoice.DYNAMIC else ThemeChoice.DARK) } }
         }
 
         item { SectionLabel("Alarm and sound") }
@@ -208,6 +226,65 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
 
 private fun open(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Colour palette for the app background, plus a custom hex colour. */
+@Composable
+private fun BackgroundPicker(selected: Int, onPick: (Int) -> Unit) {
+    val colors = LocalRadio.current
+    var hex by remember(selected) { mutableStateOf(String.format(Locale.US, "%06X", selected and 0xFFFFFF)) }
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Background")
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BackgroundPalette.forEach { sw ->
+                val on = sw.argb == selected
+                val c = androidx.compose.ui.graphics.Color(sw.argb)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(64.dp)
+                        .clickable(onClickLabel = "Use ${sw.name} background") { onPick(sw.argb) },
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(c)
+                            .border(if (on) 3.dp else 1.dp, if (on) colors.amber else colors.line, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (on) Icon(
+                            Icons.Filled.Check, contentDescription = "Selected",
+                            tint = if (c.luminance() > 0.45f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
+                        )
+                    }
+                    Text(sw.name, fontSize = 11.sp, color = if (on) colors.amber else colors.muted, maxLines = 1)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = hex,
+                onValueChange = { v -> hex = v.removePrefix("#").filter { it.isLetterOrDigit() }.take(6).uppercase(Locale.US) },
+                label = { Text("Custom colour (hex)") },
+                prefix = { Text("#") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                enabled = hex.length == 6 && hex.toLongOrNull(16) != null,
+                onClick = { hex.toLongOrNull(16)?.let { onPick((0xFF000000L or it).toInt()) } },
+            ) { Text("Apply") }
+        }
+        Text(
+            "Panels, lines and text adjust to the background so everything stays readable.",
+            fontSize = 12.sp, color = colors.muted,
+        )
+    }
+    HorizontalDivider(color = colors.line)
 }
 
 @Composable

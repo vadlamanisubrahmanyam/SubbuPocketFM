@@ -259,9 +259,12 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun contextFor(uuid: String): List<StationEntity> {
         val s = container.settings.current()
+        val station = container.repo.station(uuid) ?: return emptyList()
+        // Next/previous walk the band's P1..P10 when the station is one of them.
+        val slots = container.repo.slotsNow(station.band).mapNotNull { it.station }
+        if (slots.any { it.uuid == uuid }) return slots
         val presets = container.repo.db.presets().inFolderNow(s.activeFolder).mapNotNull { it.station }
         if (presets.any { it.uuid == uuid }) return presets
-        val station = container.repo.station(uuid) ?: return emptyList()
         if (station.onDial) {
             val dial = container.repo.dialNow(station.band)
             if (dial.any { it.uuid == uuid }) return dial
@@ -287,14 +290,20 @@ class PlaybackService : MediaLibraryService() {
             val repo = container.repo
             val list: List<MediaItem> = when {
                 parentId == "root" -> {
+                    val slotFolders = Band.entries.filter { repo.slotsNow(it).isNotEmpty() }
+                        .map { folderItem("slots:${it.name}", "${it.chipLabel} presets") }
                     val folders = container.settings.current().folders.map { folderItem("folder:$it", it) }
-                    folders + folderItem("recent", "Recent") +
+                    slotFolders + folders + folderItem("recent", "Recent") +
                         Band.entries.map { folderItem("dial:${it.name}", "${it.chipLabel} dial") }
                 }
                 parentId.startsWith("folder:") ->
                     repo.db.presets().inFolderNow(parentId.removePrefix("folder:")).mapNotNull { p ->
                         p.station?.toMediaItem()
                     }
+                parentId.startsWith("slots:") -> {
+                    val band = runCatching { Band.valueOf(parentId.removePrefix("slots:")) }.getOrNull()
+                    if (band == null) emptyList() else repo.slotsNow(band).mapNotNull { it.station?.toMediaItem() }
+                }
                 parentId == "recent" -> repo.recent().first().map { s -> s.toMediaItem() }
                 parentId.startsWith("dial:") -> {
                     val band = runCatching { Band.valueOf(parentId.removePrefix("dial:")) }.getOrNull()

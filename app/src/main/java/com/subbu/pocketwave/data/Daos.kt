@@ -73,6 +73,12 @@ interface PresetDao {
 
     @Query("SELECT COUNT(*) FROM presets WHERE folder = :folder AND stationUuid = :uuid")
     suspend fun countIn(folder: String, uuid: String): Int
+
+    @Query("DELETE FROM presets WHERE folder = :folder AND position = :position")
+    suspend fun clearSlot(folder: String, position: Int)
+
+    @Query("DELETE FROM presets WHERE folder = :folder AND stationUuid = :uuid")
+    suspend fun removeFrom(folder: String, uuid: String)
 }
 
 @Dao

@@ -140,6 +140,7 @@ private val dayNames = listOf("M", "T", "W", "T", "F", "S", "S")
 fun AlarmDialog(vm: MainViewModel, suggested: StationEntity?, onDismiss: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val presets by vm.presets.collectAsStateWithLifecycle()
+    val slots by vm.slots.collectAsStateWithLifecycle()
     val a = settings.alarm
     val time = rememberTimePickerState(a.hour, a.minute, is24Hour = false)
     var days by remember { mutableIntStateOf(a.days) }
@@ -167,7 +168,7 @@ fun AlarmDialog(vm: MainViewModel, suggested: StationEntity?, onDismiss: () -> U
                 Text("Station: ${stationName.ifBlank { "last station played" }}", fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = { pick = !pick }) { Text(if (pick) "Hide presets" else "Choose from presets") }
                 if (pick) {
-                    presets.mapNotNull { it.station }.forEach { st ->
+                    (slots + presets).mapNotNull { it.station }.distinctBy { it.uuid }.forEach { st ->
                         Text(
                             "${st.freqLabel}  ${st.name}",
                             modifier = Modifier.fillMaxWidth().clickable { stationUuid = st.uuid; stationName = st.name; pick = false }.padding(vertical = 8.dp),
@@ -283,6 +284,7 @@ fun StationInfoDialog(st: StationEntity, onDismiss: () -> Unit, onEditFrequency:
 @Composable
 fun ScheduleDialog(vm: MainViewModel, initial: StationEntity?, onDismiss: () -> Unit) {
     val presets by vm.presets.collectAsStateWithLifecycle()
+    val slots by vm.slots.collectAsStateWithLifecycle()
     val now = remember { Calendar.getInstance() }
     val time = rememberTimePickerState(now.get(Calendar.HOUR_OF_DAY), (now.get(Calendar.MINUTE) / 5 * 5 + 5) % 60, is24Hour = false)
     var minutes by remember { mutableFloatStateOf(60f) }
@@ -296,7 +298,7 @@ fun ScheduleDialog(vm: MainViewModel, initial: StationEntity?, onDismiss: () -> 
                 Text("Length: ${minutes.roundToInt()} min")
                 Slider(value = minutes, onValueChange = { minutes = it }, valueRange = 5f..240f, steps = 46)
                 Text("Station: ${station?.name ?: "choose one"}", fontWeight = FontWeight.SemiBold)
-                presets.mapNotNull { it.station }.forEach { st ->
+                (slots + presets).mapNotNull { it.station }.distinctBy { it.uuid }.forEach { st ->
                     Text(
                         "${st.freqLabel}  ${st.name}",
                         color = if (st.uuid == station?.uuid) LocalRadio.current.amber else LocalRadio.current.fg,

@@ -100,6 +100,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flatMapLatest { c.repo.presetsIn(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** The 10 quick slots under the dial, for the band being shown. Refreshes when the band changes. */
+    val slots: StateFlow<List<PresetWithStation>> = _band.flatMapLatest { c.repo.slots(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val recents = c.repo.recent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val songs = c.repo.songs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recordings = c.db.recordings().all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -327,10 +331,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveToSlot(index: Int) {
         viewModelScope.launch {
-            val st = currentStation() ?: run { say("Tune to a station, then hold a preset to save it"); return@launch }
-            c.repo.setPresetSlot(settings.value.activeFolder, index, st.uuid)
-            say("Saved ${st.name} to P${index + 1}")
+            val b = _band.value
+            // Prefer the station under the needle; otherwise the one playing.
+            val st = tuned.value ?: currentStation()
+                ?: run { say("Tune to a station, then hold a slot to save it"); return@launch }
+            c.repo.save(st)
+            c.repo.setSlot(b, index, st.uuid)
+            say("Saved ${st.name} to ${b.label} P${index + 1}")
         }
+    }
+
+    fun clearSlot(index: Int) = viewModelScope.launch {
+        c.repo.clearSlot(_band.value, index)
+        say("Cleared ${_band.value.label} P${index + 1}")
+    }
+
+    fun playSlot(p: PresetWithStation) {
+        val st = p.station ?: return
+        if (st.onDial && st.band == _band.value) {
+            userTuning = true
+            setKhz(st.band, st.khz, persist = true)
+            viewModelScope.launch { delay(1200); userTuning = false }
+        }
+        play(st, slots.value.sortedBy { it.preset.position }.mapNotNull { it.station })
     }
 
     fun addToPresets(st: StationEntity? = null, folder: String? = null) {
@@ -412,19 +435,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (firstRun) c.settings.update { it.copy(firstRunDone = true) }
         if (found.isEmpty()) return
         val mode = if (firstRun) PresetMode.REPLACE else settings.value.presetMode
-        val folder = settings.value.activeFolder
+        // Best 10 by distance and popularity, then laid out in dial order across P1..P10.
         val best = found.sortedWith(compareBy<StationEntity>({ it.distanceKm ?: 9999.0 }, { -it.clicks }))
-            .take(12).sortedBy { it.khz }
+            .take(com.subbu.pocketwave.data.SLOT_COUNT).sortedBy { it.khz }
         when (mode) {
             PresetMode.REPLACE -> {
-                // Replace only this band's presets in the folder; other bands stay.
-                val keep = c.db.presets().inFolderNow(folder).filter { it.station?.band != b }.mapNotNull { it.station?.uuid }
-                c.repo.replaceFolder(folder, keep + best.map { it.uuid })
-                say("Stored ${best.size} ${b.chipLabel} stations in $folder")
+                // Only this band's slots change; the other bands keep theirs.
+                c.repo.replaceSlots(b, best.map { it.uuid })
+                say("Stored ${best.size} stations in ${b.label} P1–P${best.size}")
             }
             PresetMode.APPEND -> {
-                c.repo.appendToFolder(folder, best.map { it.uuid })
-                say("Added ${best.size} stations to $folder")
+                val n = c.repo.fillEmptySlots(b, best.map { it.uuid })
+                say(if (n == 0) "${b.label} slots are full. Hold a slot to replace it." else "Added $n stations to empty ${b.label} slots")
             }
             PresetMode.REVIEW -> Unit
         }
@@ -437,9 +459,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun storeReviewed(uuids: List<String>) = viewModelScope.launch {
-        val folder = settings.value.activeFolder
-        c.repo.appendToFolder(folder, uuids)
-        say("Added ${uuids.size} stations to $folder")
+        val b = scan.value.band
+        val n = c.repo.fillEmptySlots(b, uuids)
+        say(if (n < uuids.size) "Stored $n in ${b.label} slots; ${uuids.size - n} did not fit (10 per band)" else "Stored $n in ${b.label} slots")
         c.scanner.reset()
     }
 

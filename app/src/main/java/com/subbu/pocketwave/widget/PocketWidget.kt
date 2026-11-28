@@ -49,7 +49,8 @@ class PocketWidget : GlanceAppWidget() {
         val app = context.app
         val np = app.nowPlaying.state.value
         val settings = app.settings.current()
-        val presets = app.db.presets().inFolderNow(settings.activeFolder).mapNotNull { p ->
+        // P1..P4 of the band last shown on the tuner.
+        val presets = app.repo.slotsNow(settings.lastBand).mapNotNull { p ->
             p.station?.let { s ->
                 Slot(s.uuid, if (s.band == Band.WEB) "WEB" else FreqFormat.number(s.band, s.khz), p.title)
             }
