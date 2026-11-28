@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubbuPocketWave</string>
+    <string name="widget_name">PocketWave presets</string>
+    <string name="widget_description">Play, pause and jump to your first four presets.</string>
+</resources>

@@ -1,0 +1,8 @@
+[
+  {"match": "radio mirchi", "country": "IN", "band": "FM", "khz": 98300},
+  {"match": "mirchi 98", "country": "IN", "band": "FM", "khz": 98300},
+  {"match": "radio city", "country": "IN", "band": "FM", "khz": 91100},
+  {"match": "red fm", "country": "IN", "band": "FM", "khz": 93500},
+  {"match": "big fm", "country": "IN", "band": "FM", "khz": 92700},
+  {"match": "vividh bharati", "country": "IN", "band": "FM", "khz": 102800}
+]

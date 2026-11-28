@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pw_bg">#FF0E1317</color>
+    <color name="pw_panel">#FF182027</color>
+    <color name="pw_amber">#FFFFB04A</color>
+    <color name="ic_launcher_background">#FF0E1317</color>
+</resources>
