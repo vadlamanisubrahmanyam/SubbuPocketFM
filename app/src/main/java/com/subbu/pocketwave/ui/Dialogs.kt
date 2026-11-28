@@ -10,7 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -357,17 +364,17 @@ fun SlotEditorDialog(vm: MainViewModel, band: Band, onDismiss: () -> Unit) {
                             )
                         }
                         if (st != null) {
-                            androidx.compose.material3.IconButton(onClick = { vm.moveSlot(band, i, i - 1) }, enabled = i > 0) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
+                            IconButton(onClick = { vm.moveSlot(band, i, i - 1) }, enabled = i > 0) {
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
                             }
-                            androidx.compose.material3.IconButton(onClick = { vm.moveSlot(band, i, i + 1) }, enabled = i < count - 1) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
+                            IconButton(onClick = { vm.moveSlot(band, i, i + 1) }, enabled = i < count - 1) {
+                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
                             }
-                            androidx.compose.material3.IconButton(onClick = { rename = p }) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Edit, contentDescription = "Rename")
+                            IconButton(onClick = { rename = p }) {
+                                Icon(Icons.Filled.Edit, contentDescription = "Rename")
                             }
-                            androidx.compose.material3.IconButton(onClick = { vm.clearSlotAt(band, i) }) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Clear slot")
+                            IconButton(onClick = { vm.clearSlotAt(band, i) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear slot")
                             }
                         }
                     }
