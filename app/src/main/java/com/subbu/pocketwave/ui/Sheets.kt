@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -204,6 +206,7 @@ fun NowPlayingSheet(
     onDismiss: () -> Unit,
     onAlarm: (StationEntity?) -> Unit,
     onEq: () -> Unit,
+    onExit: () -> Unit,
 ) {
     val colors = LocalRadio.current
     val context = LocalContext.current
@@ -245,6 +248,7 @@ fun NowPlayingSheet(
                 RoundButton(Icons.Filled.SkipPrevious, "Previous station", { vm.skip(-1) })
                 RoundButton(if (np.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (np.isPlaying) "Pause" else "Play", vm::togglePlay, big = true)
                 RoundButton(Icons.Filled.SkipNext, "Next station", { vm.skip(1) })
+                RoundButton(Icons.Filled.Stop, "Stop radio", { vm.stop() })
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Action(Icons.Filled.Bedtime, if (sleepMs > 0) "${(sleepMs / 60000) + 1} min" else "Sleep", sleepMs > 0) { sleep = true }
@@ -269,6 +273,14 @@ fun NowPlayingSheet(
                 }
                 Action(Icons.Filled.Star, "Save") { vm.addToPresets(st) }
                 Action(Icons.Filled.Info, "Info") { if (st != null) info = true }
+            }
+            androidx.compose.material3.TextButton(
+                onClick = onExit,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = colors.danger),
+            ) {
+                Icon(Icons.Filled.PowerSettingsNew, contentDescription = null)
+                Text("  Stop and exit app")
             }
             Spacer(Modifier.height(12.dp))
         }

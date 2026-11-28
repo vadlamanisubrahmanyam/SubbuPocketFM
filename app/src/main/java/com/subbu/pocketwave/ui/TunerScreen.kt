@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
@@ -59,6 +61,7 @@ fun TunerScreen(
     onOpenBands: () -> Unit,
     onScan: (Band) -> Unit,
     onFirstRun: () -> Unit,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
     compactHeight: Boolean = false,
 ) {
@@ -86,7 +89,20 @@ fun TunerScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp),
     ) {
-        Spacer(Modifier.height(4.dp))
+        // Header: app name, Stop and Exit.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "SubbuPocketWave", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.muted,
+                modifier = Modifier.weight(1f),
+            )
+            val active = np.stationUuid.isNotBlank() && (np.isPlaying || np.buffering)
+            IconButton(onClick = vm::stop, enabled = active) {
+                Icon(Icons.Filled.Stop, contentDescription = "Stop radio", tint = if (active) colors.fg else colors.line)
+            }
+            IconButton(onClick = onExit) {
+                Icon(Icons.Filled.PowerSettingsNew, contentDescription = "Exit app", tint = colors.danger)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             BandSelector(
                 selected = band,

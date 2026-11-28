@@ -30,6 +30,9 @@ over-the-air reception is planned as a later phase.
 - **Playback:** background play with lock-screen and notification controls, Bluetooth and headset
   buttons, Galaxy Watch, S Pen Air actions (media keys), auto-reconnect when the network drops,
   song titles from the stream, song history with YouTube and Spotify search.
+  **Stop** (top of the tuner and on the now-playing screen) ends the stream and removes the notification;
+  **Exit** (power icon on the tuner, now-playing screen and the media notification) also ends the
+  background service and closes the app, asking first if a recording is running.
 - **Extras:** sleep timer with fade-out, radio alarm (fade-in, repeat days, snooze, falls back to a
   tone if there is no internet), stream recording to `Music/SubbuPocketWave` and scheduled recordings,
   equalizer and bass boost, home-screen widget with play/pause and 4 presets, Android Auto,

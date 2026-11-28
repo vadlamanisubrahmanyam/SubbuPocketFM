@@ -315,6 +315,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Stops the stream completely (pause keeps it ready; stop also removes the notification). */
+    fun stop() {
+        tuneJob?.cancel()
+        noise.stop()
+        viewModelScope.launch {
+            val ctrl = controller() ?: return@launch
+            ctrl.sendCustomCommand(PlaybackService.STOP_COMMAND, android.os.Bundle.EMPTY)
+        }
+    }
+
+    /** Stops playback, any recording and the sleep timer, ends the background service, then [onDone] closes the app. */
+    fun exit(onDone: () -> Unit) {
+        tuneJob?.cancel()
+        noise.stop()
+        c.sleepTimer.cancel()
+        if (recording.value) Recorder.stopNow(ctx)
+        viewModelScope.launch {
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(2000) {
+                    controller()?.sendCustomCommand(PlaybackService.EXIT_COMMAND, android.os.Bundle.EMPTY)?.await()
+                }
+            }
+            onDone()
+        }
+    }
+
     fun skip(direction: Int) {
         viewModelScope.launch {
             val ctrl = controller() ?: return@launch

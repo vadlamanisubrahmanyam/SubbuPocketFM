@@ -96,6 +96,15 @@ fun AppRoot(vm: MainViewModel) {
         pendingScan = null
     }
 
+    val recording by vm.recording.collectAsStateWithLifecycle()
+    var confirmExit by remember { mutableStateOf(false) }
+    fun doExit() {
+        nowPlaying = false
+        vm.exit { (context as? android.app.Activity)?.finishAndRemoveTask() }
+    }
+    // Ask first only when quitting would cut a recording short.
+    val onExit: () -> Unit = { if (recording) confirmExit = true else doExit() }
+
     fun scan(b: Band, firstRun: Boolean = false) {
         if (vm.locationPermissionUseful() && b != Band.SW && b != Band.WEB) {
             pendingScan = b to firstRun
@@ -139,6 +148,7 @@ fun AppRoot(vm: MainViewModel) {
                     onOpenBands = { bands = true },
                     onScan = { scan(it) },
                     onFirstRun = { scan(Band.FM, firstRun = true) },
+                    onExit = onExit,
                     modifier = m,
                     compactHeight = shortScreen,
                 )
@@ -178,6 +188,14 @@ fun AppRoot(vm: MainViewModel) {
         vm, onDismiss = { nowPlaying = false },
         onAlarm = { st -> alarmFor = st; alarm = true },
         onEq = { eq = true },
+        onExit = onExit,
+    )
+    if (confirmExit) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmExit = false },
+        title = { Text("Stop recording and exit?") },
+        text = { Text("A recording is in progress. What has been recorded so far is saved to Music/SubbuPocketWave.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmExit = false; doExit() }) { Text("Stop and exit") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmExit = false }) { Text("Keep recording") } },
     )
     if (bands) BandSheet(vm, onDismiss = { bands = false })
     if (!scanDismissed && (scan.running || scan.done)) ScanSheet(vm, onDismiss = { scanDismissed = true; vm.dismissScan() })

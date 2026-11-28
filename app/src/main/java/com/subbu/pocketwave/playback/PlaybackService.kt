@@ -17,6 +17,11 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import android.os.Bundle
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.subbu.pocketwave.R
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -94,8 +99,14 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val exitButton = CommandButton.Builder()
+            .setDisplayName("Exit")
+            .setIconResId(R.drawable.ic_exit)
+            .setSessionCommand(EXIT_COMMAND)
+            .build()
         session = MediaLibrarySession.Builder(this, exo, LibraryCallback())
             .setSessionActivity(open)
+            .setCustomLayout(ImmutableList.of(exitButton))
             .build()
 
         setupCast()
@@ -196,6 +207,21 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Stop button / Exit: stop the stream, forget the queue, drop the notification and end the service. */
+    private fun stopEverything(endService: Boolean) {
+        retryJob?.cancel()
+        listOfNotNull(exo, castPlayer).forEach { p ->
+            runCatching {
+                p.stop()
+                p.clearMediaItems()
+            }
+        }
+        if (endService) {
+            container.sleepTimer.cancel()
+            stopSelf()
+        }
+    }
+
     private suspend fun fadeOutAndPause() {
         val p = session?.player ?: return
         val start = runCatching { p.volume }.getOrDefault(1f)
@@ -278,6 +304,26 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
         private val root = folderItem("root", "SubbuPocketWave")
+
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(EXIT_COMMAND)
+                .add(STOP_COMMAND)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                ACTION_EXIT -> stopEverything(endService = true)
+                ACTION_STOP -> stopEverything(endService = false)
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
@@ -371,6 +417,13 @@ class PlaybackService : MediaLibraryService() {
             val idx = ctx.indexOfFirst { it.uuid == last }.coerceAtLeast(0)
             MediaSession.MediaItemsWithStartPosition(ctx.map { it.toMediaItem() }, idx, C.TIME_UNSET)
         }
+    }
+
+    companion object {
+        const val ACTION_EXIT = "com.subbu.pocketwave.EXIT"
+        const val ACTION_STOP = "com.subbu.pocketwave.STOP"
+        val EXIT_COMMAND = SessionCommand(ACTION_EXIT, Bundle.EMPTY)
+        val STOP_COMMAND = SessionCommand(ACTION_STOP, Bundle.EMPTY)
     }
 
     private suspend fun runSearch(query: String): List<StationEntity> {
