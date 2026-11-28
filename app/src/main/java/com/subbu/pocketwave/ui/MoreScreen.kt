@@ -10,10 +10,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
-import com.subbu.pocketwave.ui.theme.BackgroundPalette
+import com.subbu.pocketwave.data.Appearance
+import com.subbu.pocketwave.ui.theme.AccentPalette
+import com.subbu.pocketwave.ui.theme.DarkPalette
+import com.subbu.pocketwave.ui.theme.LightPalette
+import com.subbu.pocketwave.ui.theme.LightTextPalette
+import com.subbu.pocketwave.ui.theme.Swatch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +76,7 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
     val recording by vm.recording.collectAsStateWithLifecycle()
     var schedule by remember { mutableStateOf(false) }
     var showSongs by remember { mutableStateOf(false) }
+    var editBand by remember { mutableStateOf<com.subbu.pocketwave.data.Band?>(null) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -91,6 +99,17 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
             Choice("Channel steps", listOf("Auto", "Europe/Asia", "Americas"), s.region.ordinal) { i ->
                 vm.updateSettings { it.copy(region = RegionChoice.entries[i]) }
             }
+        }
+
+        item { SectionLabel("Presets per band") }
+        item {
+            Text(
+                "Each band has its own quick presets under the dial. Choose how many slots each band shows, and edit them.",
+                fontSize = 12.sp, color = colors.muted,
+            )
+        }
+        items(com.subbu.pocketwave.data.Band.entries.toList(), key = { "band" + it.name }) { b ->
+            BandPresetRow(vm, b, s.slotsFor(b), onEdit = { editBand = b })
         }
 
         item { SectionLabel("Scanning") }
@@ -117,13 +136,54 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
 
         item { SectionLabel("Look") }
         item {
-            BackgroundPicker(
-                selected = if (s.theme == ThemeChoice.AMOLED) 0xFF000000.toInt() else s.bgColor,
-                onPick = { argb ->
-                    vm.updateSettings { it.copy(bgColor = argb, theme = if (it.theme == ThemeChoice.AMOLED) ThemeChoice.DARK else it.theme) }
-                },
-            )
+            Choice("Appearance", listOf("Light", "Dark", "Follow phone"), s.appearance.ordinal) { i ->
+                vm.updateSettings { it.copy(appearance = Appearance.entries[i]) }
+            }
         }
+        if (s.appearance != Appearance.DARK) {
+            item {
+                SwatchPicker(
+                    title = "Light background",
+                    swatches = LightPalette,
+                    selected = s.lightBgColor,
+                    allowCustom = true,
+                ) { argb -> vm.updateSettings { it.copy(lightBgColor = argb) } }
+            }
+            item {
+                SwatchPicker(
+                    title = "Text colour on light backgrounds",
+                    swatches = LightTextPalette,
+                    selected = LightTextPalette.getOrElse(s.lightText) { LightTextPalette[0] }.argb,
+                ) { argb ->
+                    val i = LightTextPalette.indexOfFirst { it.argb == argb }.coerceAtLeast(0)
+                    vm.updateSettings { it.copy(lightText = i) }
+                }
+            }
+        }
+        if (s.appearance != Appearance.LIGHT) {
+            item {
+                SwatchPicker(
+                    title = "Dark background",
+                    swatches = DarkPalette,
+                    selected = if (s.theme == ThemeChoice.AMOLED) 0xFF000000.toInt() else s.bgColor,
+                    allowCustom = true,
+                ) { argb ->
+                    vm.updateSettings { it.copy(bgColor = argb, theme = if (it.theme == ThemeChoice.AMOLED) ThemeChoice.DARK else it.theme) }
+                }
+            }
+        }
+        item {
+            val accents = AccentPalette.map { Swatch(it.name, if (colors.isLight) it.onLight else it.onDark) }
+            SwatchPicker(
+                title = "Accent (needle and buttons)",
+                swatches = accents,
+                selected = accents.getOrElse(s.accent) { accents[0] }.argb,
+            ) { argb ->
+                val i = accents.indexOfFirst { it.argb == argb }.coerceAtLeast(0)
+                vm.updateSettings { it.copy(accent = i) }
+            }
+        }
+        item { LookPreview() }
         item {
             Toggle(
                 "Material You accents", "Tint buttons with your wallpaper colours (Android 12+). The dial keeps its amber needle.",
@@ -222,24 +282,55 @@ fun MoreScreen(vm: MainViewModel, onAlarm: () -> Unit, onEq: () -> Unit, modifie
     }
 
     if (schedule) ScheduleDialog(vm, null, onDismiss = { schedule = false })
+    editBand?.let { b -> SlotEditorDialog(vm, b, onDismiss = { editBand = null }) }
+}
+
+@Composable
+private fun BandPresetRow(vm: MainViewModel, band: com.subbu.pocketwave.data.Band, count: Int, onEdit: () -> Unit) {
+    val colors = LocalRadio.current
+    val slots by vm.slotsOf(band).collectAsStateWithLifecycle(emptyList())
+    val used = slots.count { it.preset.position < count }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(band.chipLabel, fontWeight = FontWeight.SemiBold)
+            Text("$used of $count slots used", fontSize = 12.sp, color = colors.muted)
+        }
+        IconButton(
+            onClick = { vm.setSlotCount(band, count - 1) },
+            enabled = count > com.subbu.pocketwave.data.Settings.MIN_SLOTS,
+        ) { Icon(Icons.Filled.Remove, contentDescription = "Fewer ${band.label} slots") }
+        Text("$count", fontFamily = com.subbu.pocketwave.ui.theme.MonoFamily, fontSize = 16.sp, modifier = Modifier.width(28.dp))
+        IconButton(
+            onClick = { vm.setSlotCount(band, count + 1) },
+            enabled = count < com.subbu.pocketwave.data.Settings.MAX_SLOTS,
+        ) { Icon(Icons.Filled.Add, contentDescription = "More ${band.label} slots") }
+        TextButton(onClick = onEdit) { Text("Edit") }
+    }
+    HorizontalDivider(color = colors.line)
 }
 
 private fun open(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** Colour palette for the app background, plus a custom hex colour. */
+/** A row of colour swatches; optionally a custom hex colour too. */
 @Composable
-private fun BackgroundPicker(selected: Int, onPick: (Int) -> Unit) {
+private fun SwatchPicker(
+    title: String,
+    swatches: List<Swatch>,
+    selected: Int,
+    allowCustom: Boolean = false,
+    onPick: (Int) -> Unit,
+) {
     val colors = LocalRadio.current
     var hex by remember(selected) { mutableStateOf(String.format(Locale.US, "%06X", selected and 0xFFFFFF)) }
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Background")
+        Text(title)
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BackgroundPalette.forEach { sw ->
+            swatches.forEach { sw ->
                 val on = sw.argb == selected
                 val c = androidx.compose.ui.graphics.Color(sw.argb)
                 Column(
@@ -265,7 +356,7 @@ private fun BackgroundPicker(selected: Int, onPick: (Int) -> Unit) {
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (allowCustom) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = hex,
                 onValueChange = { v -> hex = v.removePrefix("#").filter { it.isLetterOrDigit() }.take(6).uppercase(Locale.US) },
@@ -279,12 +370,39 @@ private fun BackgroundPicker(selected: Int, onPick: (Int) -> Unit) {
                 onClick = { hex.toLongOrNull(16)?.let { onPick((0xFF000000L or it).toInt()) } },
             ) { Text("Apply") }
         }
-        Text(
-            "Panels, lines and text adjust to the background so everything stays readable.",
-            fontSize = 12.sp, color = colors.muted,
-        )
     }
     HorizontalDivider(color = colors.line)
+}
+
+/** A small sample of the tuner in the chosen colours. */
+@Composable
+private fun LookPreview() {
+    val colors = LocalRadio.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(colors.panel)
+            .border(1.dp, colors.line, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("PREVIEW", fontSize = 10.sp, color = colors.muted, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("98.3", fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = colors.fg, fontFamily = com.subbu.pocketwave.ui.theme.MonoFamily)
+            Text(" MHz", fontSize = 13.sp, color = colors.muted, modifier = Modifier.padding(bottom = 5.dp))
+        }
+        Text("Sample station · sample song", fontSize = 13.sp, color = colors.muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(Modifier.width(3.dp).size(3.dp, 26.dp).background(colors.amber))
+            Text("Needle and buttons", fontSize = 12.sp, color = colors.amber)
+        }
+        Text(
+            "Panels, lines and text adjust to the background so everything stays readable.",
+            fontSize = 11.sp, color = colors.muted,
+        )
+    }
 }
 
 @Composable

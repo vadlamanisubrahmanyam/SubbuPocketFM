@@ -1,6 +1,8 @@
 package com.subbu.pocketwave.ui.theme
 
+import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -11,19 +13,24 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.subbu.pocketwave.data.Appearance
 import com.subbu.pocketwave.data.Settings
 import com.subbu.pocketwave.data.ThemeChoice
 
-/** Colours of the radio itself (dial, needle, markers), derived from the chosen background. */
+/** Colours of the whole app and the radio itself (dial, needle, markers). */
 @Immutable
 data class RadioColors(
     val bg: Color,
@@ -40,29 +47,69 @@ data class RadioColors(
 
 data class Swatch(val name: String, val argb: Int)
 
-/** Background choices in Settings → Look. The first is the default. */
-val BackgroundPalette = listOf(
-    Swatch("Midnight", 0xFF0E1317.toInt()),
-    Swatch("AMOLED black", 0xFF000000.toInt()),
-    Swatch("Graphite", 0xFF1C1D20.toInt()),
-    Swatch("Slate", 0xFF26303A.toInt()),
-    Swatch("Navy", 0xFF0B1A2E.toInt()),
-    Swatch("Deep teal", 0xFF06221F.toInt()),
-    Swatch("Forest", 0xFF0F1E13.toInt()),
-    Swatch("Plum", 0xFF1F1328.toInt()),
-    Swatch("Wine", 0xFF260E16.toInt()),
-    Swatch("Walnut", 0xFF21170F.toInt()),
-    Swatch("Mist", 0xFFE9EEF2.toInt()),
-    Swatch("Ivory", 0xFFF3F0E8.toInt()),
+/** Light backgrounds (always paired with dark text). The first is the default. */
+val LightPalette = listOf(
+    Swatch("Cloud", 0xFFF3F5F7.toInt()),
+    Swatch("Snow", 0xFFFFFFFF.toInt()),
+    Swatch("Pearl", 0xFFE7E8EB.toInt()),
+    Swatch("Mist", 0xFFE6EDF2.toInt()),
+    Swatch("Sky", 0xFFE3EEFA.toInt()),
+    Swatch("Aqua", 0xFFDDF1F1.toInt()),
+    Swatch("Mint", 0xFFE3F3EA.toInt()),
+    Swatch("Sage", 0xFFE2E8DC.toInt()),
+    Swatch("Lemon", 0xFFF8F3D9.toInt()),
+    Swatch("Ivory", 0xFFF6F2E8.toInt()),
+    Swatch("Sand", 0xFFEFE5D3.toInt()),
+    Swatch("Peach", 0xFFFBE8DC.toInt()),
+    Swatch("Blush", 0xFFF8E6EA.toInt()),
+    Swatch("Lavender", 0xFFECE8F7.toInt()),
 )
 
-fun radioColorsFor(bg: Color): RadioColors =
-    if (bg.luminance() > 0.45f) RadioColors(
+/** Dark backgrounds (always paired with light text). */
+val DarkPalette = listOf(
+    Swatch("Midnight", 0xFF0E1317.toInt()),
+    Swatch("True black", 0xFF000000.toInt()),
+    Swatch("Charcoal", 0xFF1A1A1D.toInt()),
+    Swatch("Ink", 0xFF101828.toInt()),
+    Swatch("Ocean", 0xFF0B2533.toInt()),
+    Swatch("Evergreen", 0xFF10241C.toInt()),
+    Swatch("Aubergine", 0xFF22152B.toInt()),
+    Swatch("Espresso", 0xFF221A15.toInt()),
+)
+
+/** Text colours offered on light backgrounds. */
+val LightTextPalette = listOf(
+    Swatch("Charcoal", 0xFF15202A.toInt()),
+    Swatch("Black", 0xFF000000.toInt()),
+    Swatch("Navy", 0xFF0C2342.toInt()),
+    Swatch("Forest", 0xFF14301F.toInt()),
+    Swatch("Brown", 0xFF3A2A1E.toInt()),
+    Swatch("Plum", 0xFF33183F.toInt()),
+)
+
+/** Accent (needle, play button, highlights): a light-background and a dark-background shade each. */
+data class Accent(val name: String, val onLight: Int, val onDark: Int)
+
+val AccentPalette = listOf(
+    Accent("Amber", 0xFFB0650A.toInt(), 0xFFFFB04A.toInt()),
+    Accent("Coral", 0xFFC2410C.toInt(), 0xFFFF8A65.toInt()),
+    Accent("Red", 0xFFB91C1C.toInt(), 0xFFFF6B6B.toInt()),
+    Accent("Rose", 0xFFBE185D.toInt(), 0xFFF472B6.toInt()),
+    Accent("Violet", 0xFF6D28D9.toInt(), 0xFFB39DFF.toInt()),
+    Accent("Blue", 0xFF1D4ED8.toInt(), 0xFF7CB4FF.toInt()),
+    Accent("Teal", 0xFF0F766E.toInt(), 0xFF4FD1C5.toInt()),
+    Accent("Green", 0xFF15803D.toInt(), 0xFF7BDC8C.toInt()),
+)
+
+fun radioColorsFor(bg: Color, lightText: Color = Color(0xFF15202A), accent: Accent = AccentPalette[0]): RadioColors {
+    // Text follows the real brightness of the background, so a custom colour is always readable.
+    return if (bg.luminance() > 0.4f) RadioColors(
         bg = bg,
         panel = lerp(bg, Color.Black, 0.05f),
         line = lerp(bg, Color.Black, 0.15f),
-        fg = Color(0xFF15202A), muted = Color(0xFF55636F),
-        amber = Color(0xFFB0650A), onAmber = Color.White,
+        fg = lightText,
+        muted = lerp(lightText, bg, 0.42f),
+        amber = Color(accent.onLight), onAmber = Color.White,
         teal = Color(0xFF0B727A), danger = Color(0xFFC0362C),
         isLight = true,
     ) else RadioColors(
@@ -70,9 +117,10 @@ fun radioColorsFor(bg: Color): RadioColors =
         panel = lerp(bg, Color.White, 0.07f),
         line = lerp(bg, Color.White, 0.15f),
         fg = Color(0xFFE9EEF2), muted = Color(0xFF8D9CA8),
-        amber = Color(0xFFFFB04A), onAmber = Color(0xFF1A1206),
+        amber = Color(accent.onDark), onAmber = Color(0xFF1A1206),
         teal = Color(0xFF56C7CE), danger = Color(0xFFFF6B5E),
     )
+}
 
 val DarkRadio = radioColorsFor(Color(0xFF0E1317))
 
@@ -91,7 +139,7 @@ private val type = Typography(
 )
 
 private fun schemeFor(r: RadioColors): ColorScheme {
-    val container = if (r.isLight) Color(0xFFF6DDB8) else Color(0xFF3A2A14)
+    val container = lerp(r.bg, r.amber, 0.22f)
     return if (r.isLight) lightColorScheme(
         primary = r.amber, onPrimary = r.onAmber, primaryContainer = container, onPrimaryContainer = r.fg,
         secondary = r.teal, onSecondary = Color.White,
@@ -109,16 +157,47 @@ private fun schemeFor(r: RadioColors): ColorScheme {
     )
 }
 
+/** Works out the colours from Settings → Look. */
 @Composable
-fun PocketWaveTheme(choice: ThemeChoice, background: Int = Settings.DEFAULT_BG, content: @Composable () -> Unit) {
-    val bg = if (choice == ThemeChoice.AMOLED) Color.Black else Color(background)
-    val radio = radioColorsFor(bg)
-    val scheme = if (choice == ThemeChoice.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        // Material You tints buttons and chrome; the background and dial keep your chosen colours.
+fun resolveRadioColors(s: Settings): RadioColors {
+    val dark = when (s.appearance) {
+        Appearance.DARK -> true
+        Appearance.LIGHT -> false
+        Appearance.SYSTEM -> isSystemInDarkTheme()
+    }
+    val bg = when {
+        dark && s.theme == ThemeChoice.AMOLED -> Color.Black
+        dark -> Color(s.bgColor)
+        else -> Color(s.lightBgColor)
+    }
+    val text = Color(LightTextPalette.getOrElse(s.lightText) { LightTextPalette[0] }.argb)
+    val accent = AccentPalette.getOrElse(s.accent) { AccentPalette[0] }
+    return radioColorsFor(bg, text, accent)
+}
+
+@Composable
+fun PocketWaveTheme(settings: Settings = Settings(), content: @Composable () -> Unit) {
+    val radio = resolveRadioColors(settings)
+    val scheme = if (settings.theme == ThemeChoice.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // Material You tints buttons and chrome; background, text and dial keep your choices.
         val ctx = LocalContext.current
         val dyn = if (radio.isLight) dynamicLightColorScheme(ctx) else dynamicDarkColorScheme(ctx)
         dyn.copy(background = radio.bg, surface = radio.bg, onBackground = radio.fg, onSurface = radio.fg)
     } else schemeFor(radio)
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            // Dark status-bar icons on a light background, light icons on a dark one.
+            (view.context as? Activity)?.window?.let { w ->
+                WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = radio.isLight
+                    isAppearanceLightNavigationBars = radio.isLight
+                }
+                w.decorView.setBackgroundColor(radio.bg.toArgb())
+            }
+        }
+    }
     CompositionLocalProvider(LocalRadio provides radio) {
         MaterialTheme(colorScheme = scheme, typography = type, content = content)
     }

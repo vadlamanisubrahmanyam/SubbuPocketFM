@@ -73,7 +73,7 @@ class AlarmActivity : ComponentActivity() {
         }
 
         setContent {
-            PocketWaveTheme(ThemeChoice.DARK) {
+            PocketWaveTheme {
                 Column(
                     Modifier.fillMaxSize().background(DarkRadio.bg).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

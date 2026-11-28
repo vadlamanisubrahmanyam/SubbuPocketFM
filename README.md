@@ -20,8 +20,10 @@ over-the-air reception is planned as a later phase.
   presets, append, or review first.
 - **Search:** one box for `90.4`, `1017 khz`, `sw 9.41` or a station name. Number keypad and voice search.
   Exact frequency matches first, then nearby, then names. Filters for band and "my country".
-- **Presets:** 10 quick slots per band (P1–P10) in a row under the dial that scrolls sideways.
+- **Presets:** quick slots per band in a row under the dial that scrolls sideways (10 by default).
   Switching band shows that band's own slots. Tap to play, hold to save or clear. Scans fill them.
+  More → Presets per band sets the number of slots for each band (3–20) and opens an editor to
+  choose, reorder, rename and clear each slot.
   Unlimited presets in folders
   (Presets, Home, Car, your own). Rename, reorder, move, set a station's band and frequency.
   Recent stations. Export and import presets as a JSON file.
@@ -34,9 +36,10 @@ over-the-air reception is planned as a later phase.
   Chromecast, data saver.
 - **Layouts:** phone layout with bottom tabs; tablets, foldables and landscape get the tuner on the
   left and stations/search/settings on the right.
-- **Look:** dark scheme by default. More → Look has a background palette (Midnight, AMOLED black,
-  Graphite, Slate, Navy, Deep teal, Forest, Plum, Wine, Walnut, plus light Mist and Ivory) and a custom
-  hex colour; panels and text adjust automatically. Optional Material You accents.
+- **Look (More → Look):** Light, Dark or Follow phone. 14 light backgrounds (Cloud, Snow, Pearl, Mist,
+  Sky, Aqua, Mint, Sage, Lemon, Ivory, Sand, Peach, Blush, Lavender) with a choice of dark text colour
+  (Charcoal, Black, Navy, Forest, Brown, Plum); 8 dark backgrounds; a custom hex colour for either;
+  8 accent colours for the needle and buttons; live preview. Optional Material You accents.
 
 ## Repo layout
 

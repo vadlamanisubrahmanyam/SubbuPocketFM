@@ -221,16 +221,19 @@ fun TunerScreen(
             RoundButton(Icons.Filled.SkipNext, "Seek to next station", { vm.seek(1) })
         }
 
+        val slotCount = settings.slotsFor(band)
+        val used = slots.count { it.preset.position < slotCount }
         PresetStrip(
             slots = slots,
             band = band,
+            count = slotCount,
             playingUuid = np.stationUuid,
             onTap = vm::playSlot,
             onSave = vm::saveToSlot,
             onClear = { vm.clearSlot(it) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${band.label} presets ${slots.size}/10 · swipe for more, hold to save", fontSize = 11.sp, color = colors.muted)
+            Text("${band.label} presets $used/$slotCount · swipe for more, hold to save", fontSize = 11.sp, color = colors.muted)
             TextButton(onClick = { onScan(band) }, colors = ButtonDefaults.textButtonColors(contentColor = colors.teal)) {
                 Icon(Icons.Filled.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))

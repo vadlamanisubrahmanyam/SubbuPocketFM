@@ -15,6 +15,7 @@ enum class TuningControl { TAPE, KNOB }
 enum class LocationMode { GPS, COUNTRY }
 enum class RegionChoice { AUTO, ITU_1_3, AMERICAS }
 enum class ThemeChoice { DARK, AMOLED, DYNAMIC }
+enum class Appearance { LIGHT, DARK, SYSTEM }
 enum class PresetMode { REPLACE, APPEND, REVIEW }
 
 data class AlarmSettings(
@@ -48,8 +49,17 @@ data class Settings(
     val region: RegionChoice = RegionChoice.AUTO,
     val dataSaver: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.DARK,
-    /** App background as ARGB; panels, lines and text colours are derived from it. */
+    val appearance: Appearance = Appearance.DARK,
+    /** Dark-mode background as ARGB; panels, lines and text colours are derived from it. */
     val bgColor: Int = DEFAULT_BG,
+    /** Light-mode background as ARGB. */
+    val lightBgColor: Int = DEFAULT_LIGHT_BG,
+    /** Index into the text-colour list used on light backgrounds. */
+    val lightText: Int = 0,
+    /** Index into the accent (needle and buttons) list. */
+    val accent: Int = 0,
+    /** How many quick preset slots each band shows under the dial. */
+    val slotCounts: Map<Band, Int> = Band.entries.associateWith { DEFAULT_SLOTS },
     val firstRunDone: Boolean = false,
     val lastBand: Band = Band.FM,
     val lastKhz: Map<Band, Int> = Band.entries.associateWith { BandPlans.defaultKhz(it) },
@@ -64,7 +74,24 @@ data class Settings(
     companion object {
         const val DEFAULT_FOLDER = "Presets"
         val DEFAULT_BG: Int = 0xFF0E1317.toInt()
+        val DEFAULT_LIGHT_BG: Int = 0xFFF3F5F7.toInt()
+        const val DEFAULT_SLOTS = 10
+        const val MIN_SLOTS = 3
+        const val MAX_SLOTS = 20
     }
+
+    fun slotsFor(band: Band): Int = (slotCounts[band] ?: DEFAULT_SLOTS).coerceIn(MIN_SLOTS, MAX_SLOTS)
+}
+
+/** Reads "FM=10;MW=6" style maps. */
+private fun parseBandInts(text: String?): Map<Band, Int> {
+    if (text.isNullOrBlank()) return emptyMap()
+    return text.split(';').mapNotNull { part ->
+        val kv = part.split('=')
+        val b = kv.getOrNull(0)?.let { n -> runCatching { Band.valueOf(n) }.getOrNull() }
+        val v = kv.getOrNull(1)?.toIntOrNull()
+        if (b != null && v != null) b to v else null
+    }.toMap()
 }
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -80,6 +107,11 @@ class SettingsStore(private val context: Context) {
         val dataSaver = booleanPreferencesKey("dataSaver")
         val theme = stringPreferencesKey("theme")
         val bgColor = intPreferencesKey("bgColor")
+        val appearance = stringPreferencesKey("appearance")
+        val lightBg = intPreferencesKey("lightBgColor")
+        val lightText = intPreferencesKey("lightText")
+        val accent = intPreferencesKey("accent")
+        val slotCounts = stringPreferencesKey("slotCounts")
         val firstRun = booleanPreferencesKey("firstRunDone")
         val lastBand = stringPreferencesKey("lastBand")
         val lastKhz = stringPreferencesKey("lastKhz")
@@ -128,6 +160,11 @@ class SettingsStore(private val context: Context) {
             dataSaver = p[K.dataSaver] ?: d.dataSaver,
             theme = p.enum(K.theme, d.theme),
             bgColor = p[K.bgColor] ?: d.bgColor,
+            appearance = p.enum(K.appearance, d.appearance),
+            lightBgColor = p[K.lightBg] ?: d.lightBgColor,
+            lightText = p[K.lightText] ?: 0,
+            accent = p[K.accent] ?: 0,
+            slotCounts = d.slotCounts + parseBandInts(p[K.slotCounts]),
             firstRunDone = p[K.firstRun] ?: d.firstRunDone,
             lastBand = p.enum(K.lastBand, d.lastBand),
             lastKhz = khz,
@@ -170,6 +207,11 @@ class SettingsStore(private val context: Context) {
             p[K.dataSaver] = s.dataSaver
             p[K.theme] = s.theme.name
             p[K.bgColor] = s.bgColor
+            p[K.appearance] = s.appearance.name
+            p[K.lightBg] = s.lightBgColor
+            p[K.lightText] = s.lightText
+            p[K.accent] = s.accent
+            p[K.slotCounts] = s.slotCounts.entries.joinToString(";") { "${it.key.name}=${it.value}" }
             p[K.firstRun] = s.firstRunDone
             p[K.lastBand] = s.lastBand.name
             p[K.lastKhz] = s.lastKhz.entries.joinToString(";") { "${it.key.name}=${it.value}" }

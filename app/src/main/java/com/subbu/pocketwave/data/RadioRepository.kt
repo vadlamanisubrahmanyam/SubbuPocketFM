@@ -116,21 +116,30 @@ class RadioRepository(
     suspend fun clearSlot(band: Band, index: Int) = presets.clearSlot(slotFolder(band), index)
 
     /** Scan "Replace": the band's slots become these stations, in order. */
-    suspend fun replaceSlots(band: Band, uuids: List<String>) {
+    suspend fun replaceSlots(band: Band, uuids: List<String>, count: Int = SLOT_COUNT) {
         val f = slotFolder(band)
         presets.clearFolder(f)
-        presets.insertAll(uuids.distinct().take(SLOT_COUNT).mapIndexed { i, id -> PresetEntity(stationUuid = id, folder = f, position = i) })
+        presets.insertAll(uuids.distinct().take(count).mapIndexed { i, id -> PresetEntity(stationUuid = id, folder = f, position = i) })
+    }
+
+    /** Swaps slot [from] with slot [to] (either may be empty). */
+    suspend fun moveSlot(band: Band, from: Int, to: Int) {
+        val list = presets.inFolderNow(slotFolder(band)).map { it.preset }
+        val a = list.firstOrNull { it.position == from } ?: return
+        val b = list.firstOrNull { it.position == to }
+        presets.update(a.copy(position = to))
+        if (b != null) presets.update(b.copy(position = from))
     }
 
     /** Scan "Append" and "Review": fills empty slots only. Returns how many were stored. */
-    suspend fun fillEmptySlots(band: Band, uuids: List<String>): Int {
+    suspend fun fillEmptySlots(band: Band, uuids: List<String>, count: Int = SLOT_COUNT): Int {
         val f = slotFolder(band)
         val current = presets.inFolderNow(f)
         val used = current.map { it.preset.position }.toMutableSet()
         val have = current.map { it.preset.stationUuid }.toSet()
         var stored = 0
         for (id in uuids.distinct().filter { it !in have }) {
-            val free = (0 until SLOT_COUNT).firstOrNull { it !in used } ?: break
+            val free = (0 until count).firstOrNull { it !in used } ?: break
             presets.insert(PresetEntity(stationUuid = id, folder = f, position = free))
             used += free
             stored++

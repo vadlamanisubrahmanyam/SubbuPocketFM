@@ -323,6 +323,109 @@ fun ScheduleDialog(vm: MainViewModel, initial: StationEntity?, onDismiss: () -> 
     )
 }
 
+/** Settings → Presets per band → Edit: choose, reorder, rename and clear a band's slots. */
+@Composable
+fun SlotEditorDialog(vm: MainViewModel, band: Band, onDismiss: () -> Unit) {
+    val colors = LocalRadio.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val slots by vm.slotsOf(band).collectAsStateWithLifecycle(emptyList())
+    val count = settings.slotsFor(band)
+    val byPos = slots.associateBy { it.preset.position }
+    val hidden = slots.count { it.preset.position >= count }
+    var pickFor by remember { mutableStateOf<Int?>(null) }
+    var rename by remember { mutableStateOf<com.subbu.pocketwave.data.PresetWithStation?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${band.chipLabel} presets") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                for (i in 0 until count) {
+                    val p = byPos[i]
+                    val st = p?.station
+                    Row(
+                        Modifier.fillMaxWidth().clickable { pickFor = i }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("P${i + 1}", fontFamily = com.subbu.pocketwave.ui.theme.MonoFamily, color = colors.muted, modifier = Modifier.width(36.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(p?.title ?: "Empty", fontWeight = if (st != null) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (st != null) colors.fg else colors.muted, maxLines = 1)
+                            Text(
+                                if (st == null) "Tap to choose a station" else if (st.band == Band.WEB) "Web" else st.freqLabel,
+                                fontSize = 12.sp, color = colors.muted,
+                            )
+                        }
+                        if (st != null) {
+                            androidx.compose.material3.IconButton(onClick = { vm.moveSlot(band, i, i - 1) }, enabled = i > 0) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
+                            }
+                            androidx.compose.material3.IconButton(onClick = { vm.moveSlot(band, i, i + 1) }, enabled = i < count - 1) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
+                            }
+                            androidx.compose.material3.IconButton(onClick = { rename = p }) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Edit, contentDescription = "Rename")
+                            }
+                            androidx.compose.material3.IconButton(onClick = { vm.clearSlotAt(band, i) }) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Clear slot")
+                            }
+                        }
+                    }
+                }
+                if (hidden > 0) {
+                    Text(
+                        "$hidden more stored beyond P$count. Add slots in Settings to show them.",
+                        fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+
+    pickFor?.let { index ->
+        StationPickerDialog(vm, band, title = "${band.label} P${index + 1}", onDismiss = { pickFor = null }) { st ->
+            vm.setSlotStation(band, index, st)
+            pickFor = null
+        }
+    }
+    rename?.let { p ->
+        TextInputDialog("Preset name", p.title, "Save", onDismiss = { rename = null }) { vm.renamePreset(p.preset, it); rename = null }
+    }
+}
+
+@Composable
+private fun StationPickerDialog(vm: MainViewModel, band: Band, title: String, onDismiss: () -> Unit, onPick: (StationEntity) -> Unit) {
+    val colors = LocalRadio.current
+    var all by remember { mutableStateOf<List<StationEntity>?>(null) }
+    var filter by remember { mutableStateOf("") }
+    androidx.compose.runtime.LaunchedEffect(band) { all = vm.candidatesFor(band) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp)) {
+                OutlinedTextField(value = filter, onValueChange = { filter = it }, singleLine = true, label = { Text("Filter by name or frequency") })
+                val list = all
+                when {
+                    list == null -> Text("Loading…", color = colors.muted, modifier = Modifier.padding(top = 8.dp))
+                    list.isEmpty() -> Text(
+                        "No ${band.chipLabel} stations yet. Scan the band on the tuner, or find one with Search and use Set band and frequency.",
+                        color = colors.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
+                    else -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                        list.filter { filter.isBlank() || it.name.contains(filter, true) || it.freqLabel.contains(filter, true) }.forEach { st ->
+                            StationRow(st, onClick = { onPick(st) })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 /** Applies [EqSettings] defaults so unused imports stay meaningful for previews. */
 internal fun EqSettings.describe(): String = if (!enabled) "Off" else if (preset >= 0) "Preset" else "Custom"
 

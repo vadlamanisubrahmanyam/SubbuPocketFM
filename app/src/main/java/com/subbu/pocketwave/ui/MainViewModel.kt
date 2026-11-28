@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -341,6 +342,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---- per-band preset settings ----
+
+    fun slotsOf(b: Band) = c.repo.slots(b)
+
+    fun setSlotCount(b: Band, n: Int) = viewModelScope.launch {
+        val v = n.coerceIn(Settings.MIN_SLOTS, Settings.MAX_SLOTS)
+        c.settings.update { it.copy(slotCounts = it.slotCounts + (b to v)) }
+    }
+
+    fun setSlotStation(b: Band, index: Int, st: StationEntity) = viewModelScope.launch {
+        c.repo.save(st)
+        c.repo.setSlot(b, index, st.uuid)
+    }
+
+    fun clearSlotAt(b: Band, index: Int) = viewModelScope.launch { c.repo.clearSlot(b, index) }
+
+    fun moveSlot(b: Band, from: Int, to: Int) = viewModelScope.launch {
+        if (to in 0 until settings.value.slotsFor(b)) c.repo.moveSlot(b, from, to)
+    }
+
+    /** Stations that can go into a band's slots: that band's dial, then recently played ones on it. */
+    suspend fun candidatesFor(b: Band): List<StationEntity> {
+        val dial = c.repo.dialNow(b)
+        val recent = c.repo.recent().first().filter { it.band == b }
+        return (dial + recent).distinctBy { it.uuid }
+    }
+
     fun clearSlot(index: Int) = viewModelScope.launch {
         c.repo.clearSlot(_band.value, index)
         say("Cleared ${_band.value.label} P${index + 1}")
@@ -436,16 +464,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (found.isEmpty()) return
         val mode = if (firstRun) PresetMode.REPLACE else settings.value.presetMode
         // Best 10 by distance and popularity, then laid out in dial order across P1..P10.
+        val count = settings.value.slotsFor(b)
         val best = found.sortedWith(compareBy<StationEntity>({ it.distanceKm ?: 9999.0 }, { -it.clicks }))
-            .take(com.subbu.pocketwave.data.SLOT_COUNT).sortedBy { it.khz }
+            .take(count).sortedBy { it.khz }
         when (mode) {
             PresetMode.REPLACE -> {
                 // Only this band's slots change; the other bands keep theirs.
-                c.repo.replaceSlots(b, best.map { it.uuid })
+                c.repo.replaceSlots(b, best.map { it.uuid }, count)
                 say("Stored ${best.size} stations in ${b.label} P1–P${best.size}")
             }
             PresetMode.APPEND -> {
-                val n = c.repo.fillEmptySlots(b, best.map { it.uuid })
+                val n = c.repo.fillEmptySlots(b, best.map { it.uuid }, count)
                 say(if (n == 0) "${b.label} slots are full. Hold a slot to replace it." else "Added $n stations to empty ${b.label} slots")
             }
             PresetMode.REVIEW -> Unit
@@ -460,8 +489,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun storeReviewed(uuids: List<String>) = viewModelScope.launch {
         val b = scan.value.band
-        val n = c.repo.fillEmptySlots(b, uuids)
-        say(if (n < uuids.size) "Stored $n in ${b.label} slots; ${uuids.size - n} did not fit (10 per band)" else "Stored $n in ${b.label} slots")
+        val count = settings.value.slotsFor(b)
+        val n = c.repo.fillEmptySlots(b, uuids, count)
+        say(if (n < uuids.size) "Stored $n in ${b.label} slots; ${uuids.size - n} did not fit ($count slots on ${b.label}, change in Settings)" else "Stored $n in ${b.label} slots")
         c.scanner.reset()
     }
 

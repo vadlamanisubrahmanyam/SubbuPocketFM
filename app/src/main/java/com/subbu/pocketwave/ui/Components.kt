@@ -196,6 +196,7 @@ fun FreqBadge(st: StationEntity) {
 fun PresetStrip(
     slots: List<PresetWithStation>,
     band: Band,
+    count: Int,
     playingUuid: String,
     onTap: (PresetWithStation) -> Unit,
     onSave: (Int) -> Unit,
@@ -218,7 +219,7 @@ fun PresetStrip(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items(com.subbu.pocketwave.data.SLOT_COUNT) { i ->
+        items(count) { i ->
             val p = byPos[i]
             val st = p?.station
             val on = st != null && st.uuid == playingUuid
